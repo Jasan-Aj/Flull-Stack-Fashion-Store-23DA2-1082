@@ -8,6 +8,10 @@ class OrderConfirmationScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final args = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+    final orderId = args?['orderId'] as String?;
+    final orderTotal = args?['total'] as double?;
+
     return Scaffold(
       appBar: const GlobalAppBar(title: 'CONFIRMATION', showBack: true),
       extendBodyBehindAppBar: true,
@@ -30,19 +34,19 @@ class OrderConfirmationScreen extends StatelessWidget {
               const SizedBox(height: 32),
               Text('Order Confirmed!', style: Theme.of(context).textTheme.headlineMedium),
               const SizedBox(height: 16),
-              const Text(
-                'Your order #12345 has been placed successfully. We will notify you once it is shipped.',
+              Text(
+                'Your order #${orderId?.substring(0, 8).toUpperCase() ?? 'N/A'} has been placed successfully. We will notify you once it is shipped.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.black45),
+                style: const TextStyle(color: Colors.black45),
               ),
               const SizedBox(height: 48),
               GlassCard(
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   children: [
-                    _buildRow('Order Date', '26 April, 2026'),
+                    _buildRow('Order Date', '${DateTime.now().day} ${_getMonth(DateTime.now().month)}, ${DateTime.now().year}'),
                     const SizedBox(height: 12),
-                    _buildRow('Total Amount', 'Rs. 59,400'),
+                    _buildRow('Total Amount', 'Rs. ${orderTotal?.toInt().toString() ?? 'N/A'}'),
                     const SizedBox(height: 12),
                     _buildRow('Estimated Delivery', '3-5 Business Days'),
                   ],
@@ -67,6 +71,14 @@ class OrderConfirmationScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _getMonth(int month) {
+    const months = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+    return months[month - 1];
   }
 
   Widget _buildRow(String label, String value) {

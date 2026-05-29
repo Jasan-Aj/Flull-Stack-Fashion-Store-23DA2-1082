@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "677114577718",
+    "project_id": "lave-20abf",
+    "storage_bucket": "lave-20abf.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:677114577718:android:b9f01c2b882d4ae4556997",
+        "android_client_info": {
+          "package_name": "com.example.stitch_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDt4kgE5aU1NDu7kVRb2kU3n9l9WFtrnoU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

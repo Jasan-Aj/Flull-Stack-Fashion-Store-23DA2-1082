@@ -1,14 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme.dart';
+import '../models/order_model.dart';
+import '../providers/order_provider.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/global_app_bar.dart';
 import '../widgets/bottom_nav_dock.dart';
 
-class OrdersScreen extends StatelessWidget {
+class OrdersScreen extends ConsumerWidget {
   const OrdersScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ordersAsync = ref.watch(ordersProvider);
+    final orders = ordersAsync.value;
+    final isFirstLoad = ordersAsync.isLoading && !ordersAsync.hasValue;
+    final hasError = ordersAsync.hasError && !ordersAsync.hasValue;
+
     return Scaffold(
       appBar: GlobalAppBar(
         showBack: true,
@@ -18,11 +26,12 @@ class OrdersScreen extends StatelessWidget {
       backgroundColor: const Color(0xFFFDF8F8),
       body: Stack(
         children: [
-          SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+          Positioned.fill(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                 const SizedBox(height: kToolbarHeight + 48),
                 Text(
                   'Your Orders',
@@ -50,67 +59,67 @@ class OrdersScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                
                 const SizedBox(height: 32),
-                
-                _buildOrderCard(
-                  context: context,
-                  status: 'IN TRANSIT',
-                  statusColor: const Color(0xFF0891B2),
-                  date: 'EST. OCT 24, 2026',
-                  orderNumber: '#DNE-9921',
-                  title: 'Cerulean Silk Blouse & Sculpted Trousers',
-                  price: 'Rs. 1,24,000',
-                  actionText: 'TRACK DETAILS',
-                  actionColor: Colors.black,
-                  isPulsing: true,
-                  images: [
-                    'assets/images/casual.jpg',
-                    'assets/images/sweater.jpg',
-                  ],
-                  extraItemsCount: 1,
-                ),
-                
-                const SizedBox(height: 24),
-                
-                _buildOrderCard(
-                  context: context,
-                  status: 'DELIVERED',
-                  statusColor: Colors.black54,
-                  date: 'SEP 12, 2026',
-                  orderNumber: '#DNE-8845',
-                  title: 'Desert Oasis Trench Coat (Limited Edition)',
-                  price: 'Rs. 89,000',
-                  actionText: 'ORDER AGAIN',
-                  actionColor: Colors.black54,
-                  statusIcon: Icons.check_circle_outline,
-                  images: [
-                    'assets/images/hoodie.jpg',
-                  ],
-                ),
-                
-                const SizedBox(height: 24),
-                
-                _buildOrderCard(
-                  context: context,
-                  status: 'DELIVERED',
-                  statusColor: Colors.black54,
-                  date: 'AUG 05, 2026',
-                  orderNumber: '#DNE-7712',
-                  title: 'Asymmetric Linen Dress & Accessories',
-                  price: 'Rs. 2,10,000',
-                  actionText: 'INVOICE',
-                  actionColor: Colors.black54,
-                  statusIcon: Icons.check_circle_outline,
-                  images: [
-                    'assets/images/blazer_women.jpg',
-                    'assets/images/casual_women.jpg',
-                  ],
-                ),
-                
+
+                // Orders content
+                if (isFirstLoad)
+                  const SizedBox(
+                    height: 300,
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (hasError)
+                  SizedBox(
+                    height: 300,
+                    child: Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.receipt_long_outlined,
+                              size: 48, color: Colors.black.withOpacity(0.2)),
+                          const SizedBox(height: 16),
+                          const Text('Could not load orders',
+                              style: TextStyle(color: Colors.black45, fontSize: 16)),
+                        ],
+                      ),
+                    ),
+                  )
+                else if (orders == null || orders.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 48),
+                    child: Center(
+                      child: Column(
+                        children: [
+                          Icon(Icons.receipt_long_outlined,
+                              size: 48, color: Colors.black.withOpacity(0.2)),
+                          const SizedBox(height: 16),
+                          const Text('No orders yet',
+                              style: TextStyle(color: Colors.black45, fontSize: 16)),
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  Column(
+                    children: orders.map((order) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 24),
+                        child: GestureDetector(
+                          onTap: () => Navigator.pushNamed(
+                            context, '/order_details',
+                            arguments: order.id),
+                          child: _buildOrderCard(
+                            context: context,
+                            order: order,
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+
                 const SizedBox(height: 140),
               ],
             ),
+          ),
           ),
           const BottomNavDock(activeIndex: 3),
         ],
@@ -133,32 +142,31 @@ class OrdersScreen extends StatelessWidget {
             ),
           ],
         ),
-        child: Text(text, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+        child: Text(text,
+            style: const TextStyle(
+                color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
       );
     }
-    
+
     return GlassCard(
       borderRadius: 24,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-      child: Text(text, style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 14)),
+      child: Text(text,
+          style: const TextStyle(
+              color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 14)),
     );
   }
 
   Widget _buildOrderCard({
     required BuildContext context,
-    required String status,
-    required Color statusColor,
-    required String date,
-    required String orderNumber,
-    required String title,
-    required String price,
-    required String actionText,
-    required Color actionColor,
-    bool isPulsing = false,
-    IconData? statusIcon,
-    required List<String> images,
-    int? extraItemsCount,
+    required Order order,
   }) {
+    final isDelivered = order.status == 'delivered';
+    final items = order.items;
+    final dateStr = order.createdAt != null
+        ? '${order.createdAt!.day}/${order.createdAt!.month}/${order.createdAt!.year}'
+        : 'Pending';
+
     return GlassCard(
       padding: const EdgeInsets.all(24),
       borderRadius: 16,
@@ -167,7 +175,7 @@ class OrdersScreen extends StatelessWidget {
         children: [
           Row(
             children: [
-              if (isPulsing)
+              if (!isDelivered)
                 Container(
                   width: 8,
                   height: 8,
@@ -177,17 +185,36 @@ class OrdersScreen extends StatelessWidget {
                     shape: BoxShape.circle,
                   ),
                 )
-              else if (statusIcon != null)
+              else
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: Icon(statusIcon, size: 16, color: statusColor),
+                  child: Icon(Icons.check_circle_outline,
+                      size: 16, color: Colors.black54),
                 ),
-              Text(status, style: TextStyle(color: statusColor, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 2)),
+              Text(
+                order.status.toUpperCase(),
+                style: TextStyle(
+                  color: isDelivered ? Colors.black54 : const Color(0xFF0891B2),
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 2,
+                ),
+              ),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 8),
                 child: Text('•', style: TextStyle(color: Colors.black26)),
               ),
-              Text(date, style: const TextStyle(color: Colors.black45, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 2)),
+              Text(
+                order.estimatedDelivery != null
+                    ? 'EST. ${order.estimatedDelivery!.substring(0, 10)}'
+                    : dateStr,
+                style: const TextStyle(
+                  color: Colors.black45,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 2,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -199,9 +226,19 @@ class OrdersScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(orderNumber, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontFamily: 'Noto Serif')),
+                    Text(
+                      '#${order.id.substring(0, 8).toUpperCase()}',
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleLarge
+                          ?.copyWith(fontFamily: 'Noto Serif'),
+                    ),
                     const SizedBox(height: 4),
-                    Text(title, style: const TextStyle(color: Colors.black54, fontSize: 14)),
+                    Text(
+                      '${items.length} item(s)',
+                      style:
+                          const TextStyle(color: Colors.black54, fontSize: 14),
+                    ),
                   ],
                 ),
               ),
@@ -209,15 +246,26 @@ class OrdersScreen extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(price, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
+                  Text(
+                    'Rs. ${order.total.toInt()}',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 20),
+                  ),
                   const SizedBox(height: 8),
                   Container(
                     decoration: BoxDecoration(
-                      border: Border(bottom: BorderSide(color: actionColor, width: 1)),
+                      border: Border(
+                          bottom: BorderSide(
+                              color: Colors.black, width: 1)),
                     ),
-                    child: Text(
-                      actionText,
-                      style: TextStyle(color: actionColor, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 2),
+                    child: const Text(
+                      'VIEW DETAILS',
+                      style: TextStyle(
+                        color: Colors.black,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 2,
+                      ),
                     ),
                   ),
                 ],
@@ -225,36 +273,46 @@ class OrdersScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 24),
-          Row(
-            children: [
-              for (var img in images)
-                Container(
-                  margin: const EdgeInsets.only(right: 12),
-                  width: 64,
-                  height: 80,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
-                    image: DecorationImage(image: AssetImage(img), fit: BoxFit.cover),
-                  ),
-                ),
-              if (extraItemsCount != null)
-                Container(
-                  width: 64,
-                  height: 80,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.4),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.white.withOpacity(0.3)),
-                  ),
-                  child: Center(
-                    child: Text(
-                      '+$extraItemsCount',
-                      style: const TextStyle(color: Colors.black54, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1),
+          if (items.isNotEmpty)
+            Row(
+              children: [
+                for (var i = 0; i < items.length && i < 3; i++)
+                  Container(
+                    margin: const EdgeInsets.only(right: 12),
+                    width: 64,
+                    height: 80,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(8),
+                      image: DecorationImage(
+                        image: NetworkImage(items[i].imageUrl),
+                        fit: BoxFit.cover,
+                        onError: (exception, stackTrace) {},
+                      ),
                     ),
                   ),
-                ),
-            ],
-          ),
+                if (items.length > 3)
+                  Container(
+                    width: 64,
+                    height: 80,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.4),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.white.withOpacity(0.3)),
+                    ),
+                    child: Center(
+                      child: Text(
+                        '+${items.length - 3}',
+                        style: const TextStyle(
+                          color: Colors.black54,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
         ],
       ),
     );

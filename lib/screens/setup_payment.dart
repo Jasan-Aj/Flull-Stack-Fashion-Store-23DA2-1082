@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
-import '../core/theme.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../providers/user_provider.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/global_app_bar.dart';
 
-class SetupPaymentScreen extends StatelessWidget {
+class SetupPaymentScreen extends ConsumerWidget {
   const SetupPaymentScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final userAsync = ref.watch(userProvider);
+    final userName = userAsync.value?.name ?? 'CARD HOLDER';
+
     return Scaffold(
       appBar: const GlobalAppBar(title: 'PAYMENT', showBack: true),
       extendBodyBehindAppBar: true,
@@ -20,7 +24,7 @@ class SetupPaymentScreen extends StatelessWidget {
               children: [
                 const SizedBox(height: 24),
                 Text(
-                  'Secure Checkout',
+                  'Payment Details',
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                         fontFamily: 'Noto Serif',
                         fontWeight: FontWeight.w300,
@@ -29,102 +33,34 @@ class SetupPaymentScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Finalize your acquisition of luxury.',
+                  'Your saved payment method for seamless checkout.',
+                  textAlign: TextAlign.center,
                   style: TextStyle(color: Colors.black54),
                 ),
                 const SizedBox(height: 48),
-                
+
+                // Static demo credit card with gradient mesh design
+                _buildCreditCard(context, userName),
+
+                const SizedBox(height: 32),
+
+                // Info note
                 GlassCard(
-                  padding: const EdgeInsets.all(32),
-                  borderRadius: 40,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  padding: const EdgeInsets.all(24),
+                  borderRadius: 24,
+                  child: Row(
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          const Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('TOTAL AMOUNT', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 2, color: Colors.black45)),
-                              SizedBox(height: 4),
-                              Text('Rs. 2,85,000', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w300, fontFamily: 'Noto Serif')),
-                            ],
-                          ),
-                          Row(
-                            children: [
-                              Icon(Icons.shield_outlined, color: Colors.black.withOpacity(0.2), size: 20),
-                              const SizedBox(width: 4),
-                              Text('ENCRYPTED', style: TextStyle(fontSize: 8, color: Colors.black.withOpacity(0.2), fontWeight: FontWeight.bold)),
-                            ],
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 32),
-                      const Divider(color: Colors.black12),
-                      const SizedBox(height: 32),
-                      
-                      _buildInputField('CARDHOLDER NAME', 'ELARA VANCE'),
-                      const SizedBox(height: 24),
-                      _buildInputField('CARD NUMBER', '0000 0000 0000 0000', icon: Icons.credit_card),
-                      const SizedBox(height: 24),
-                      Row(
-                        children: [
-                          Expanded(child: _buildInputField('EXPIRY', 'MM / YY')),
-                          const SizedBox(width: 16),
-                          Expanded(child: _buildInputField('CVV', '***', isPassword: true)),
-                        ],
-                      ),
-                      const SizedBox(height: 32),
-                      
-                      Row(
-                        children: [
-                          Container(
-                            width: 20,
-                            height: 20,
-                            decoration: BoxDecoration(
-                              gradient: AppColors.iridescent,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(Icons.check, color: Colors.white, size: 12),
-                          ),
-                          const SizedBox(width: 12),
-                          const Text('Save card for future acquisitions', style: TextStyle(fontSize: 12, color: Colors.black54)),
-                        ],
-                      ),
-                      
-                      const SizedBox(height: 40),
-                      
-                      Container(
-                        width: double.infinity,
-                        height: 64,
-                        decoration: BoxDecoration(
-                          gradient: AppColors.iridescent,
-                          borderRadius: BorderRadius.circular(32),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF00F0FF).withOpacity(0.2),
-                              blurRadius: 20,
-                              offset: const Offset(0, 10),
-                            ),
-                          ],
-                        ),
-                        child: ElevatedButton(
-                          onPressed: () => Navigator.pop(context),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.transparent,
-                            shadowColor: Colors.transparent,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
-                          ),
-                          child: const Text('SAVE PAYMENT', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 2)),
+                      Icon(Icons.info_outline, size: 20, color: Colors.black.withOpacity(0.3)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'This is a demo card for preview purposes. Payment processing will be integrated in a future update.',
+                          style: TextStyle(color: Colors.black.withOpacity(0.5), fontSize: 13, height: 1.4),
                         ),
                       ),
                     ],
                   ),
                 ),
-                
-
               ],
             ),
           ),
@@ -133,43 +69,224 @@ class SetupPaymentScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildInputField(String label, String hint, {IconData? icon, bool isPassword = false}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 16, bottom: 8),
-          child: Text(
-            label,
-            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 2, color: Colors.black45),
-          ),
+  Widget _buildCreditCard(BuildContext context, String userName) {
+    return Container(
+      width: double.infinity,
+      height: 220,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFF1A1A2E),
+            Color(0xFF16213E),
+            Color(0xFF0F3460),
+            Color(0xFF533483),
+          ],
+          stops: [0.0, 0.3, 0.6, 1.0],
         ),
-        TextField(
-          obscureText: isPassword,
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: const TextStyle(color: Colors.black26),
-            filled: true,
-            fillColor: Colors.white.withOpacity(0.3),
-            suffixIcon: icon != null ? Icon(icon, color: Colors.black26, size: 20) : null,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(32),
-              borderSide: BorderSide(color: Colors.black.withOpacity(0.2)),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(32),
-              borderSide: BorderSide(color: Colors.black.withOpacity(0.2)),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(32),
-              borderSide: BorderSide(color: Colors.black.withOpacity(0.4)),
-            ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF533483).withOpacity(0.3),
+            blurRadius: 24,
+            offset: const Offset(0, 12),
           ),
+          BoxShadow(
+            color: const Color(0xFF0F3460).withOpacity(0.2),
+            blurRadius: 8,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: Stack(
+          children: [
+            // Gradient mesh overlay
+            Positioned(
+              top: -60,
+              right: -40,
+              child: Container(
+                width: 180,
+                height: 180,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      const Color(0xFFD946EF).withOpacity(0.15),
+                      const Color(0xFFD946EF).withOpacity(0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: -30,
+              left: -30,
+              child: Container(
+                width: 140,
+                height: 140,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      const Color(0xFF22D3EE).withOpacity(0.12),
+                      const Color(0xFF22D3EE).withOpacity(0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 40,
+              left: 80,
+              child: Container(
+                width: 100,
+                height: 100,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      const Color(0xFF6366F1).withOpacity(0.1),
+                      const Color(0xFF6366F1).withOpacity(0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+            // Card content
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  // Top row: chip + brand
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFD4AF37).withOpacity(0.6),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Center(
+                              child: Container(
+                                width: 20,
+                                height: 16,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFD4AF37).withOpacity(0.4),
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'PREMIUM',
+                            style: TextStyle(
+                              color: Color(0xFFD4AF37),
+                              fontSize: 8,
+                              letterSpacing: 3,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const Text(
+                        'VISA',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          fontStyle: FontStyle.italic,
+                          letterSpacing: 2,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Spacer(),
+
+                  // Card number
+                  const Text(
+                    '••••  ••••  ••••  4421',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 22,
+                      letterSpacing: 4,
+                      fontWeight: FontWeight.w300,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Bottom row: holder + expiry
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'CARD HOLDER',
+                            style: TextStyle(
+                              color: Colors.white38,
+                              fontSize: 8,
+                              letterSpacing: 2,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            userName.toUpperCase(),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              letterSpacing: 2,
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          const Text(
+                            'EXPIRES',
+                            style: TextStyle(
+                              color: Colors.white38,
+                              fontSize: 8,
+                              letterSpacing: 2,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            '05/26',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              letterSpacing: 2,
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
-
-
 }

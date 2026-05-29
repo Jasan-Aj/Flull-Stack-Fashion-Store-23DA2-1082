@@ -1,18 +1,82 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme.dart';
+import '../models/product.dart';
+import '../providers/product_provider.dart';
+import '../providers/wishlist_provider.dart';
+import '../providers/cart_provider.dart';
+import '../utils/error_handler.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/global_app_bar.dart';
-import '../data/mock_data.dart';
 
-class ProductDetailsScreen extends StatelessWidget {
-  final Product product;
+class ProductDetailsScreen extends ConsumerWidget {
+  final String productId;
 
-  const ProductDetailsScreen({super.key, required this.product});
+  const ProductDetailsScreen({super.key, required this.productId});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final productAsync = ref.watch(productProvider(productId));
+    final wishlistAsync = ref.watch(isInWishlistProvider(productId));
+
+    return productAsync.when(
+      data: (product) => _buildScreen(context, ref, product, wishlistAsync.value ?? false),
+      loading: () => Scaffold(
+        appBar: const GlobalAppBar(showBack: true),
+        extendBodyBehindAppBar: true,
+        backgroundColor: const Color(0xFFFDF8F8),
+        body: const Center(child: CircularProgressIndicator()),
+      ),
+      error: (err, _) => Scaffold(
+        appBar: const GlobalAppBar(showBack: true),
+        extendBodyBehindAppBar: true,
+        backgroundColor: const Color(0xFFFDF8F8),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.error_outline, size: 48, color: Colors.black.withOpacity(0.2)),
+              const SizedBox(height: 16),
+              const Text('Failed to load product', style: TextStyle(color: Colors.black45)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildScreen(
+      BuildContext context, WidgetRef ref, Product product, bool isInWishlist) {
     return Scaffold(
-      appBar: const GlobalAppBar(showBack: true),
+      appBar: GlobalAppBar(
+        showBack: true,
+        actions: [
+          GestureDetector(
+            onTap: () async {
+              try {
+                await ref.read(wishlistActionsProvider).toggleWishlist(product.id);
+                ref.invalidate(isInWishlistProvider(product.id));
+              } catch (e) {
+                if (context.mounted) ErrorHandler.showSnackBar(context, e);
+              }
+            },
+            child: Container(
+              margin: const EdgeInsets.only(right: 16),
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.6),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                isInWishlist ? Icons.favorite : Icons.favorite_border,
+                color: isInWishlist ? Colors.red : Colors.black,
+                size: 20,
+              ),
+            ),
+          ),
+        ],
+      ),
       extendBodyBehindAppBar: true,
       backgroundColor: const Color(0xFFFDF8F8),
       body: Stack(
@@ -26,40 +90,40 @@ class ProductDetailsScreen extends StatelessWidget {
               ),
             ),
           ),
-          
+
           SingleChildScrollView(
             child: Column(
               children: [
                 const SizedBox(height: kToolbarHeight + 40),
-                
-                _buildProductShowcase(context),
+
+                _buildProductShowcase(context, product.imageUrl),
                 const SizedBox(height: 32),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24.0),
                   child: Column(
                     children: [
-                      _buildInfoCard(context),
+                      _buildInfoCard(context, product),
                       const SizedBox(height: 16),
-                      _buildConfigCard(context),
+                      _buildConfigCard(context, product.description),
                     ],
                   ),
                 ),
-                
+
                 const SizedBox(height: 48),
-                
-                _buildFeaturedLooks(context),
+
+                _buildFeaturedLooks(),
                 const SizedBox(height: 120),
               ],
             ),
           ),
-          
-          _buildActionFooter(context),
+
+          _buildActionFooter(context, ref, product),
         ],
       ),
     );
   }
 
-  Widget _buildProductShowcase(BuildContext context) {
+  Widget _buildProductShowcase(BuildContext context, String imageUrl) {
     return Center(
       child: Stack(
         alignment: Alignment.center,
@@ -83,16 +147,17 @@ class ProductDetailsScreen extends StatelessWidget {
               ),
             ),
           ),
-          
+
           Container(
             height: 400,
             width: double.infinity,
             margin: const EdgeInsets.symmetric(horizontal: 24),
-            child: Hero(
-              tag: 'product-${product.id}',
-              child: Image.asset(
-                product.imageUrl,
-                fit: BoxFit.cover,
+            child: Image.network(
+              imageUrl,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => Container(
+                color: Colors.grey[200],
+                child: const Center(child: Icon(Icons.image, size: 64, color: Colors.grey)),
               ),
             ),
           ),
@@ -101,7 +166,7 @@ class ProductDetailsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildInfoCard(BuildContext context) {
+  Widget _buildInfoCard(BuildContext context, Product product) {
     return GlassCard(
       padding: const EdgeInsets.all(24),
       borderRadius: 24,
@@ -109,7 +174,7 @@ class ProductDetailsScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'SWEATSHIRT by Lave',
+            '${product.category.toUpperCase()} by Lave',
             style: TextStyle(
               fontSize: 10,
               letterSpacing: 2,
@@ -120,7 +185,10 @@ class ProductDetailsScreen extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             product.name,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w300),
+            style: Theme.of(context)
+                .textTheme
+                .headlineSmall
+                ?.copyWith(fontWeight: FontWeight.w300),
           ),
           const SizedBox(height: 16),
           Row(
@@ -133,7 +201,7 @@ class ProductDetailsScreen extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Text(
-                'Rs. ${product.price.toInt() + 5000}',
+                'Rs. ${(product.price + 5000).toInt()}',
                 style: TextStyle(
                   color: Colors.black.withOpacity(0.3),
                   decoration: TextDecoration.lineThrough,
@@ -147,14 +215,16 @@ class ProductDetailsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildConfigCard(BuildContext context) {
+  Widget _buildConfigCard(BuildContext context, String description) {
     return GlassCard(
       padding: const EdgeInsets.all(24),
       borderRadius: 24,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('SELECT SIZE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 2)),
+          const Text('SELECT SIZE',
+              style:
+                  TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 2)),
           const SizedBox(height: 16),
           Row(
             children: ['S', 'M', 'L', 'XL'].map((size) {
@@ -182,7 +252,9 @@ class ProductDetailsScreen extends StatelessWidget {
             }).toList(),
           ),
           const SizedBox(height: 32),
-          const Text('COLOR SWATCH', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 2)),
+          const Text('COLOR SWATCH',
+              style:
+                  TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 2)),
           const SizedBox(height: 16),
           Row(
             children: [
@@ -193,8 +265,9 @@ class ProductDetailsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 32),
           Text(
-            product.description,
-            style: TextStyle(color: Colors.black.withOpacity(0.6), height: 1.6, fontSize: 14),
+            description,
+            style: TextStyle(
+                color: Colors.black.withOpacity(0.6), height: 1.6, fontSize: 14),
           ),
         ],
       ),
@@ -209,19 +282,24 @@ class ProductDetailsScreen extends StatelessWidget {
       decoration: BoxDecoration(
         color: color,
         shape: BoxShape.circle,
-        border: Border.all(color: isActive ? Colors.black : Colors.transparent, width: 2),
+        border: Border.all(
+            color: isActive ? Colors.black : Colors.transparent, width: 2),
       ),
-      child: isActive ? const Center(child: Icon(Icons.check, color: Colors.white, size: 12)) : null,
+      child: isActive
+          ? const Center(child: Icon(Icons.check, color: Colors.white, size: 12))
+          : null,
     );
   }
 
-  Widget _buildFeaturedLooks(BuildContext context) {
+  Widget _buildFeaturedLooks() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 24),
-          child: Text('FEATURED LOOKS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 2)),
+          child: Text('FEATURED LOOKS',
+              style:
+                  TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 2)),
         ),
         const SizedBox(height: 16),
         SizedBox(
@@ -249,7 +327,7 @@ class ProductDetailsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildActionFooter(BuildContext context) {
+  Widget _buildActionFooter(BuildContext context, WidgetRef ref, Product product) {
     return Align(
       alignment: Alignment.bottomCenter,
       child: Container(
@@ -276,26 +354,55 @@ class ProductDetailsScreen extends StatelessWidget {
             ],
           ),
           child: ElevatedButton(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('${product.name} added to cart!'),
-                  behavior: SnackBarBehavior.floating,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                  backgroundColor: Colors.black.withOpacity(0.8),
-                  duration: const Duration(seconds: 2),
-                ),
-              );
+            onPressed: () async {
+              try {
+                await ref.read(cartActionsProvider).addToCart(
+                  productId: product.id,
+                  name: product.name,
+                  price: product.price,
+                  imageUrl: product.imageUrl,
+                  quantity: 1,
+                );
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('${product.name} added to cart!'),
+                      behavior: SnackBarBehavior.floating,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20)),
+                      backgroundColor: Colors.black.withOpacity(0.8),
+                      duration: const Duration(seconds: 2),
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: const Text('Please sign in to add items to cart'),
+                      behavior: SnackBarBehavior.floating,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20)),
+                      backgroundColor: Colors.red.shade400,
+                    ),
+                  );
+                }
+              }
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.transparent,
               shadowColor: Colors.transparent,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(32)),
             ),
             child: const Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text('ADD TO CART', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 2)),
+                Text('ADD TO CART',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 2)),
                 SizedBox(width: 8),
                 Icon(Icons.shopping_cart_outlined, color: Colors.white, size: 20),
               ],

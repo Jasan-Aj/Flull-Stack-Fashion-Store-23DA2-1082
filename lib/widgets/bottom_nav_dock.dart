@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 
@@ -29,7 +30,7 @@ class BottomNavDock extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(32),
           child: BackdropFilter(
-            filter: ColorFilter.mode(Colors.white.withOpacity(0.1), BlendMode.dst),
+            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [

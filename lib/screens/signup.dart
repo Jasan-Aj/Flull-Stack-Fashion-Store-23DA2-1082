@@ -1,10 +1,91 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../core/theme.dart';
+import '../providers/user_provider.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/global_app_bar.dart';
 
-class SignupScreen extends StatelessWidget {
+class SignupScreen extends ConsumerStatefulWidget {
   const SignupScreen({super.key});
+
+  @override
+  ConsumerState<SignupScreen> createState() => _SignupScreenState();
+}
+
+class _SignupScreenState extends ConsumerState<SignupScreen> {
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _isLoading = false;
+  bool _obscurePassword = true;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _signUp() async {
+    if (_nameController.text.isEmpty ||
+        _emailController.text.isEmpty ||
+        _passwordController.text.isEmpty) {
+      _showError('Please fill in all fields');
+      return;
+    }
+
+    if (_passwordController.text.length < 6) {
+      _showError('Password must be at least 6 characters');
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      await ref.read(authActionsProvider).signUp(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+        fullName: _nameController.text.trim(),
+      );
+      if (mounted) {
+        Navigator.pushReplacementNamed(context, '/setup_personal');
+      }
+    } on FirebaseAuthException catch (e) {
+      String message;
+      switch (e.code) {
+        case 'email-already-in-use':
+          message = 'An account with this email already exists';
+          break;
+        case 'weak-password':
+          message = 'Password is too weak';
+          break;
+        case 'invalid-email':
+          message = 'Invalid email address';
+          break;
+        default:
+          message = e.message ?? 'Registration failed. Please try again';
+      }
+      _showError(message);
+    } catch (e) {
+      _showError(e.toString());
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red.shade400,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -18,7 +99,7 @@ class SignupScreen extends StatelessWidget {
               gradient: AppColors.etherealBackground,
             ),
           ),
-          
+
           Positioned(
             top: -100,
             left: -100,
@@ -56,11 +137,11 @@ class SignupScreen extends StatelessWidget {
                       style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 14),
                     ),
                     const SizedBox(height: 32),
-                    _buildInputGroup('FULL NAME', 'Aurelius Thorne'),
+                    _buildInputGroup('FULL NAME', 'Aurelius Thorne', controller: _nameController),
                     const SizedBox(height: 24),
-                    _buildInputGroup('EMAIL ADDRESS', 'identity@lave.com'),
+                    _buildInputGroup('EMAIL ADDRESS', 'identity@lave.com', controller: _emailController),
                     const SizedBox(height: 24),
-                    _buildInputGroup('PASSWORD', '••••••••', isPassword: true, showVisibility: true),
+                    _buildInputGroup('PASSWORD', '••••••••', isPassword: true, controller: _passwordController, showVisibility: true),
                     const SizedBox(height: 32),
                     _buildSignupButton(context),
                     const SizedBox(height: 32),
@@ -101,7 +182,8 @@ class SignupScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildInputGroup(String label, String hint, {bool isPassword = false, bool showVisibility = false}) {
+  Widget _buildInputGroup(String label, String hint,
+      {bool isPassword = false, bool showVisibility = false, TextEditingController? controller}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -120,13 +202,21 @@ class SignupScreen extends StatelessWidget {
                 ),
               ),
               if (showVisibility)
-                const Icon(Icons.visibility_outlined, size: 16, color: AppColors.onSurfaceVariant),
+                GestureDetector(
+                  onTap: () => setState(() => _obscurePassword = !_obscurePassword),
+                  child: Icon(
+                    _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                    size: 16,
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                ),
             ],
           ),
         ),
         const SizedBox(height: 8),
         TextField(
-          obscureText: isPassword,
+          controller: controller,
+          obscureText: isPassword ? _obscurePassword : false,
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: const TextStyle(color: Colors.black26),
@@ -167,16 +257,25 @@ class SignupScreen extends StatelessWidget {
         ],
       ),
       child: ElevatedButton(
-        onPressed: () => Navigator.pushReplacementNamed(context, '/setup_personal'),
+        onPressed: _isLoading ? null : _signUp,
         style: ElevatedButton.styleFrom(
           backgroundColor: Colors.transparent,
           shadowColor: Colors.transparent,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
         ),
-        child: const Text(
-          'CREATE ACCOUNT',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 2),
-        ),
+        child: _isLoading
+            ? const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  color: Colors.white,
+                  strokeWidth: 2,
+                ),
+              )
+            : const Text(
+                'CREATE ACCOUNT',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 2),
+              ),
       ),
     );
   }

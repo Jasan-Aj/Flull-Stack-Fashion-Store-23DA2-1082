@@ -5,6 +5,7 @@ class GlobalAppBar extends StatelessWidget implements PreferredSizeWidget {
   final bool showProfile;
   final bool showBack;
   final VoidCallback? onBack;
+  final List<Widget>? actions;
 
   const GlobalAppBar({
     super.key,
@@ -12,6 +13,7 @@ class GlobalAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.showProfile = true,
     this.showBack = false,
     this.onBack,
+    this.actions,
   });
 
   @override
@@ -48,7 +50,7 @@ class GlobalAppBar extends StatelessWidget implements PreferredSizeWidget {
                 color: Colors.black87,
               ),
         ),
-        actions: [
+        actions: actions ?? [
           IconButton(onPressed: () {}, icon: const Icon(Icons.search, color: Colors.black87)),
           IconButton(onPressed: () => Navigator.pushNamed(context, '/cart'), icon: const Icon(Icons.shopping_bag_outlined, color: Colors.black87)),
           const SizedBox(width: 8),
@@ -68,7 +70,7 @@ class GlobalAppBar extends StatelessWidget implements PreferredSizeWidget {
             shape: BoxShape.circle,
             border: Border.all(color: Colors.grey.withOpacity(0.4)),
             image: const DecorationImage(
-              image: AssetImage('asset/images/profile.jpg'),
+              image: AssetImage('assets/images/profile.jpg'),
               fit: BoxFit.cover,
             ),
           ),

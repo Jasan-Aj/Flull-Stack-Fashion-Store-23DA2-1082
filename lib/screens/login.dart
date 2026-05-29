@@ -1,10 +1,84 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../core/theme.dart';
+import '../providers/user_provider.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/global_app_bar.dart';
 
-class LoginScreen extends StatelessWidget {
+class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
+
+  @override
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends ConsumerState<LoginScreen> {
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _isLoading = false;
+  bool _obscurePassword = true;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _signIn() async {
+    if (_emailController.text.isEmpty || _passwordController.text.isEmpty) {
+      _showError('Please fill in all fields');
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      await ref.read(authActionsProvider).signIn(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+      );
+      if (mounted) {
+        Navigator.pushReplacementNamed(context, '/home');
+      }
+    } on FirebaseAuthException catch (e) {
+      String message;
+      switch (e.code) {
+        case 'user-not-found':
+          message = 'No account found with this email';
+          break;
+        case 'wrong-password':
+          message = 'Incorrect password';
+          break;
+        case 'invalid-credential':
+          message = 'Invalid email or password';
+          break;
+        case 'too-many-requests':
+          message = 'Too many attempts. Please try again later';
+          break;
+        default:
+          message = e.message ?? 'Login failed. Please try again';
+      }
+      _showError(message);
+    } catch (e) {
+      _showError(e.toString());
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red.shade400,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -18,7 +92,7 @@ class LoginScreen extends StatelessWidget {
               gradient: AppColors.etherealBackground,
             ),
           ),
-          
+
           Positioned(
             top: -100,
             left: -100,
@@ -56,9 +130,9 @@ class LoginScreen extends StatelessWidget {
                       style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 14),
                     ),
                     const SizedBox(height: 32),
-                    _buildInputGroup('EMAIL ADDRESS', 'identity@lave.com'),
+                    _buildInputGroup('EMAIL ADDRESS', 'identity@lave.com', controller: _emailController),
                     const SizedBox(height: 24),
-                    _buildInputGroup('PASSWORD', '••••••••', isPassword: true, showVisibility: true),
+                    _buildInputGroup('PASSWORD', '••••••••', isPassword: true, controller: _passwordController, showVisibility: true),
                     const SizedBox(height: 12),
                     Align(
                       alignment: Alignment.centerRight,
@@ -108,7 +182,8 @@ class LoginScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildInputGroup(String label, String hint, {bool isPassword = false, bool showVisibility = false}) {
+  Widget _buildInputGroup(String label, String hint,
+      {bool isPassword = false, bool showVisibility = false, TextEditingController? controller}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -127,13 +202,21 @@ class LoginScreen extends StatelessWidget {
                 ),
               ),
               if (showVisibility)
-                const Icon(Icons.visibility_outlined, size: 16, color: AppColors.onSurfaceVariant),
+                GestureDetector(
+                  onTap: () => setState(() => _obscurePassword = !_obscurePassword),
+                  child: Icon(
+                    _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                    size: 16,
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                ),
             ],
           ),
         ),
         const SizedBox(height: 8),
         TextField(
-          obscureText: isPassword,
+          controller: controller,
+          obscureText: isPassword ? _obscurePassword : false,
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: const TextStyle(color: Colors.black26),
@@ -174,16 +257,25 @@ class LoginScreen extends StatelessWidget {
         ],
       ),
       child: ElevatedButton(
-        onPressed: () => Navigator.pushReplacementNamed(context, '/home'),
+        onPressed: _isLoading ? null : _signIn,
         style: ElevatedButton.styleFrom(
           backgroundColor: Colors.transparent,
           shadowColor: Colors.transparent,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
         ),
-        child: const Text(
-          'SIGN IN',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 2),
-        ),
+        child: _isLoading
+            ? const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  color: Colors.white,
+                  strokeWidth: 2,
+                ),
+              )
+            : const Text(
+                'SIGN IN',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 2),
+              ),
       ),
     );
   }

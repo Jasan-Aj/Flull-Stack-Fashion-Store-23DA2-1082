@@ -1,16 +1,33 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme.dart';
+import '../models/product.dart';
+import '../providers/product_provider.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/bottom_nav_dock.dart';
 import '../widgets/global_app_bar.dart';
-import '../data/mock_data.dart';
-import 'product_details.dart';
+import '../widgets/wishlist_button.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  String? _selectedCategory;
+
+  @override
   Widget build(BuildContext context) {
+    // Watch featured products
+    final featuredAsync = ref.watch(featuredProductsProvider);
+
+    // Determine which products to show based on category filter
+    final displayProducts = _selectedCategory != null
+        ? ref.watch(productsByCategoryProvider(_selectedCategory!))
+        : featuredAsync;
+
     return Scaffold(
       appBar: const GlobalAppBar(),
       extendBodyBehindAppBar: true,
@@ -52,10 +69,10 @@ class HomeScreen extends StatelessWidget {
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     children: [
-                      _buildCategory('✨ New In', isActive: true),
-                      _buildCategory('👕 T-Shirts'),
-                      _buildCategory('👖 Pants'),
-                      _buildCategory('👗 Dresses'),
+                      _buildCategory('✨ New In', isActive: _selectedCategory == null),
+                      _buildCategory('T-Shirts', category: 'T-Shirts'),
+                      _buildCategory('Pants', category: 'Pants'),
+                      _buildCategory('Dresses', category: 'Dresses'),
                     ],
                   ),
                 ),
@@ -125,12 +142,14 @@ class HomeScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 16),
                                   ElevatedButton(
-                                    onPressed: () {},
+                                    onPressed: () =>
+                                        Navigator.pushNamed(context, '/shop'),
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: Colors.white,
                                       foregroundColor: Colors.black,
                                       shape: const StadiumBorder(),
-                                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 24, vertical: 12),
                                     ),
                                     child: const Text('Shop Now'),
                                   ),
@@ -153,55 +172,145 @@ class HomeScreen extends StatelessWidget {
                     textBaseline: TextBaseline.alphabetic,
                     children: [
                       Text(
-                        'Featured',
-                        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                        _selectedCategory ?? 'Featured',
+                        style: Theme.of(context)
+                            .textTheme
+                            .headlineMedium
+                            ?.copyWith(
                               fontFamily: 'Noto Serif',
                               fontSize: 28,
                               fontWeight: FontWeight.w400,
                             ),
                       ),
-                      Text(
-                        'View All',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.black.withOpacity(0.45),
-                          letterSpacing: 0.5,
+                      GestureDetector(
+                        onTap: () {
+                          if (_selectedCategory != null) {
+                            setState(() => _selectedCategory = null);
+                          }
+                        },
+                        child: Text(
+                          _selectedCategory != null ? 'Clear Filter' : 'View All',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.black.withOpacity(0.45),
+                            letterSpacing: 0.5,
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
               ),
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                sliver: SliverList(
-                  delegate: SliverChildListDelegate([
-                    Row(
-                      children: [
-                        Expanded(child: _buildProductCard(context, mockProducts[0])),
-                        const SizedBox(width: 16),
-                        Expanded(child: _buildProductCard(context, mockProducts[1])),
-                      ],
+
+              // Products from provider (reactive)
+              displayProducts.when(
+                data: (products) {
+                  final featuredProducts = products.take(4).toList();
+
+                  return SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    sliver: SliverList(
+                      delegate: SliverChildListDelegate([
+                        if (featuredProducts.length >= 2)
+                          Row(
+                            children: [
+                              Expanded(
+                                  child: _buildProductCard(
+                                      context, featuredProducts[0])),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                  child: _buildProductCard(
+                                      context, featuredProducts[1])),
+                            ],
+                          ),
+                        const SizedBox(height: 32),
+                        _buildSeasonalOfferBanner(context),
+                        const SizedBox(height: 32),
+                        if (featuredProducts.length >= 4)
+                          Row(
+                            children: [
+                              Expanded(
+                                  child: _buildProductCard(
+                                      context, featuredProducts[2])),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                  child: _buildProductCard(
+                                      context, featuredProducts[3])),
+                            ],
+                          ),
+                        if (products.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 32),
+                            child: Center(
+                              child: Text(
+                                _selectedCategory != null
+                                    ? 'No products in this category'
+                                    : 'No featured products yet',
+                                style: TextStyle(
+                                    color: Colors.black.withOpacity(0.4)),
+                              ),
+                            ),
+                          ),
+                        const SizedBox(height: 140),
+                      ]),
                     ),
-                    const SizedBox(height: 32),
-                    _buildSeasonalOfferBanner(context),
-                    const SizedBox(height: 32),
-                    Row(
-                      children: [
-                        Expanded(child: _buildProductCard(context, mockProducts[2])),
-                        const SizedBox(width: 16),
-                        Expanded(child: _buildProductCard(context, mockProducts[3])),
-                      ],
-                    ),
-                    const SizedBox(height: 140),
-                  ]),
+                  );
+                },
+                loading: () => const SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 200,
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                ),
+                error: (_, __) => const SliverToBoxAdapter(
+                  child: SizedBox(height: 200),
                 ),
               ),
             ],
           ),
           const BottomNavDock(activeIndex: 0),
         ],
+      ),
+    );
+  }
+
+  Widget _buildCategory(String title,
+      {bool isActive = false, String? category}) {
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _selectedCategory = category;
+        });
+      },
+      child: Container(
+        margin: const EdgeInsets.only(right: 12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          decoration: BoxDecoration(
+            color: isActive ? Colors.black : Colors.white.withOpacity(0.4),
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(color: Colors.white.withOpacity(0.3)),
+            boxShadow: isActive
+                ? [
+                    BoxShadow(
+                        color: Colors.black.withOpacity(0.1),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4))
+                  ]
+                : null,
+          ),
+          child: Center(
+            child: Text(
+              title,
+              style: TextStyle(
+                color: isActive ? Colors.white : Colors.black,
+                fontWeight: FontWeight.bold,
+                fontSize: 12,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -257,14 +366,18 @@ class HomeScreen extends StatelessWidget {
                         style: TextStyle(color: Colors.white70, fontSize: 12),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
                           color: Colors.white.withOpacity(0.2),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: const Text(
                           'LAVE20',
-                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12),
                         ),
                       ),
                     ],
@@ -278,9 +391,11 @@ class HomeScreen extends StatelessWidget {
                       elevation: 0,
                       side: const BorderSide(color: Colors.white30),
                       shape: const StadiumBorder(),
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 24, vertical: 12),
                     ),
-                    child: const Text('EXPLORE COLLECTION', style: TextStyle(fontSize: 10, letterSpacing: 2)),
+                    child: const Text('EXPLORE COLLECTION',
+                        style: TextStyle(fontSize: 10, letterSpacing: 2)),
                   ),
                 ],
               ),
@@ -291,40 +406,11 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildCategory(String title, {bool isActive = false}) {
-    return Container(
-      margin: const EdgeInsets.only(right: 12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-        decoration: BoxDecoration(
-          color: isActive ? Colors.black : Colors.white.withOpacity(0.4),
-          borderRadius: BorderRadius.circular(30),
-          border: Border.all(color: Colors.white.withOpacity(0.3)),
-          boxShadow: isActive ? [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 10, offset: const Offset(0, 4))] : null,
-        ),
-        child: Center(
-          child: Text(
-            title,
-            style: TextStyle(
-              color: isActive ? Colors.white : Colors.black,
-              fontWeight: FontWeight.bold,
-              fontSize: 12,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildProductCard(BuildContext context, Product product) {
     return GestureDetector(
       onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => ProductDetailsScreen(product: product),
-          ),
-        );
+        Navigator.pushNamed(context, '/product_details',
+            arguments: product.id);
       },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -338,24 +424,24 @@ class HomeScreen extends StatelessWidget {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(16),
-                    child: Image.asset(
+                    child: Image.network(
                       product.imageUrl,
                       fit: BoxFit.cover,
                       width: double.infinity,
                       height: double.infinity,
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        color: Colors.grey[200],
+                        child: const Icon(Icons.image, color: Colors.grey),
+                      ),
                     ),
                   ),
                   Positioned(
                     top: 12,
                     right: 12,
-                    child: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.6),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.favorite, color: Colors.black, size: 18),
+                    child: WishlistButton(
+                      productId: product.id,
+                      size: 32,
+                      backgroundColor: Colors.white.withOpacity(0.6),
                     ),
                   ),
                 ],
@@ -370,12 +456,16 @@ class HomeScreen extends StatelessWidget {
               children: [
                 Text(
                   product.name,
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, letterSpacing: 0.5),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                      letterSpacing: 0.5),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   'Rs. ${product.price.toInt()}',
-                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w600, fontSize: 14),
                 ),
               ],
             ),
